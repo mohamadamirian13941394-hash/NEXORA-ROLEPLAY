@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXORA ROLEPLAY</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101820;font-family:Tahoma;color:white}
+canvas{display:block}
+#top{
+position:fixed;top:15px;left:15px;right:15px;
+display:flex;justify-content:space-between;pointer-events:none
+}
+.panel{
+background:#101820dd;padding:12px 16px;
+border:1px solid #ffffff35;border-radius:10px;
+backdrop-filter:blur(8px);font-size:13px
+}
+.logo{font-size:22px;font-weight:bold;letter-spacing:2px}
+.logo span{color:#e33b36}
+#info{position:fixed;right:15px;top:75px;line-height:2}
+#help{position:fixed;left:15px;bottom:15px}
+#chat{position:fixed;left:15px;bottom:65px;width:280px}
+#messages{height:100px;overflow:auto;font-size:12px}
+input{width:190px;background:#202b34;color:white;border:0;padding:9px}
+button{background:#bd3431;color:white;border:0;padding:9px;border-radius:5px}
+</style>
+</head>
+<body>
+
+<div id="top">
+<div class="logo">NEXORA <span>ROLEPLAY</span></div>
+<div class="panel" id="status">در حال اتصال...</div>
+</div>
+
+<div id="info" class="panel">
+بازیکن: مهمان<br>
+Level: 1<br>
+پول: $5,000<br>
+شهر: NEXORA CITY
+</div>
+
+<div id="help" class="panel">حرکت: WASD | دویدن: SHIFT | چرخش دوربین: موس</div>
+
+<div id="chat" class="panel">
+<div id="messages">به شهر نکسورا خوش آمدید.</div>
+<input id="message" placeholder="پیام...">
+<button onclick="sendChat()">ارسال</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9aa9b9);
+scene.fog=new THREE.Fog(0x9aa9b9,45,190);
+
+const camera=new THREE.PerspectiveCamera(
+70,innerWidth/innerHeight,.1,500
+);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdceaff,0x35404a,2));
+
+const sun=new THREE.DirectionalLight(0xffe3c2,2.5);
+sun.position.set(-30,60,20);
+sun.castShadow=true;
+scene.add(sun);
+
+function material(color,roughness=.8){
+return new THREE.MeshStandardMaterial({color,roughness});
+}
+
+function cube(x,y,z,w,h,d,mat){
+const mesh=new THREE.Mesh(
+new THREE.BoxGeometry(w,h,d),mat
+);
+mesh.position.set(x,y,z);
+mesh.castShadow=true;
+mesh.receiveShadow=true;
+scene.add(mesh);
+return mesh;
+}
+
+// زمین شهر
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(250,250),
+material(0x52615b)
+);
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// خیابان‌های اصلی
+const roadMat=material(0x252a30);
+const lineMat=material(0xe4d8a6);
+
+cube(0,.04,0,13,.08,250,roadMat);
+cube(0,.05,0,250,.08,13,roadMat);
+
+for(let i=-110;i<110;i+=8){
+cube(i,.1,0,.12,.02,3,lineMat);
+cube(0,.1,i,3,.02,.12,lineMat);
+}
+
+// ساختمان‌های شهر
+const colors=[
+0x777e84,0x8c8177,0x596a70,
+0x9b9b91,0x56616c
+];
+
+for(let x=-90;x<=90;x+=22){
+for(let z=-90;z<=90;z+=22){
+
+if(Math.abs(x)<20 || Math.abs(z)<20)continue;
+
+let h=12+Math.random()*32;
+let w=10+Math.random()*5;
+let d=10+Math.random()*5;
+
+let building=cube(
+x,h/2,z,w,h,d,
+material(colors[Math.floor(Math.random()*colors.length)])
+);
+
+const glass=material(0x567b91,.25);
+
+for(let y=5;y<h-2;y+=4){
+for(let xx=-w/2+1;xx<w/2-1;xx+=2.5){
+
+let windowMesh=new THREE.Mesh(
+new THREE.BoxGeometry(1,1.5,.08),glass
+);
+
+windowMesh.position.set(xx,y,d/2+.05);
+building.add(windowMesh);
+
+}
+}
+}
+}
+
+// درخت‌ها
+for(let i=0;i<35;i++){
+let x=(Math.random()-.5)*180;
+let z=(Math.random()-.5)*180;
+
+if(Math.abs(x)<18||Math.abs(z)<18)continue;
+
+cube(x,2,z,.4,4,.4,material(0x684a35));
+
+const tree=new THREE.Mesh(
+new THREE.SphereGeometry(2,10,8),
+material(0x315e3d)
+);
+tree.position.set(x,5,z);
+scene.add(tree);
+}
+
+// ماشین نمایشی
+const car=new THREE.Group();
+
+const body=new THREE.Mesh(
+new THREE.BoxGeometry(2.2,.7,4.5),
+material(0xb9c3cb,.3)
+);
+body.position.y=.8;
+car.add(body);
+
+const topCar=new THREE.Mesh(
+new THREE.BoxGeometry(1.8,.7,2),
+material(0x263e50,.2)
+);
+topCar.position.set(0,1.45,-.2);
+car.add(topCar);
+
+car.position.set(5,0,5);
+scene.add(car);
+
+// شخصیت بازیکن
+const player=new THREE.Group();
+
+const body=new THREE.Mesh(
+new THREE.CapsuleGeometry(.4,.9,4,10),
+material(0x202c3b)
+);
+body.position.y=1;
+player.add(body);
+
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.28,16,12),
+material(0xd2a17d)
+);
+head.position.y=1.85;
+player.add(head);
+
+player.position.set(0,0,5);
+scene.add(player);
+
+// اتصال آنلاین
+let socket;
+let myId=null;
+let others={};
+
+try{
+const protocol=location.protocol==="https:"?"wss":"ws";
+socket=new WebSocket(protocol+"://"+location.host);
+
+socket.onopen=()=>{
+document.getElementById("status").innerText="● آنلاین";
+};
+
+socket.onclose=()=>{
+document.getElementById("status").innerText="● قطع اتصال";
+};
+
+socket.onmessage=(event)=>{
+const data=JSON.parse(event.data);
+
+if(data.type==="welcome"){
+myId=data.id;
+data.players.forEach(p=>{
+if(p.id!==myId)addOther(p);
+});
+}
+
+if(data.type==="move"&&data.player){
+if(!others[data.id])addOther(data.player);
+if(others[data.id]){
+others[data.id].position.set(
+data.player.x,0,data.player.z
+);
+}
+}
+
+if(data.type==="leave"){
+if(others[data.id]){
+scene.remove(others[data.id]);
+delete others[data.id];
+}
+}
+
+if(data.type==="chat"){
+addMessage("بازیکن: "+data.text);
+}
+};
+
+}catch(e){
+document.getElementById("status").innerText="آماده اتصال";
+}
+
+function addOther(p){
+const obj=new THREE.Mesh(
+new THREE.CapsuleGeometry(.4,1,4,8),
+material(0x376b91)
+);
+obj.position.set(p.x||0,1,p.z||0);
+scene.add(obj);
+others[p.id]=obj;
+}
+
+function addMessage(text){
+const box=document.getElementById("messages");
+box.innerHTML+="<br>"+text;
+box.scrollTop=box.scrollHeight;
+}
+
+function sendChat(){
+const input=document.getElementById("message");
+if(socket&&socket.readyState===1&&input.value.trim()){
+socket.send(JSON.stringify({
+type:"chat",
+text:input.value
+}));
+input.value="";
+}
+}
+
+let keys={};
+let yaw=0;
+let dragging=false;
+let lastX=0;
+
+onkeydown=e=>keys[e.key.toLowerCase()]=true;
+onkeyup=e=>keys[e.key.toLowerCase()]=false;
+
+renderer.domElement.onpointerdown=e=>{
+dragging=true;
+lastX=e.clientX;
+};
+
+onpointerup=()=>dragging=false;
+
+onpointermove=e=>{
+if(!dragging)return;
+yaw-=(e.clientX-lastX)*.006;
+lastX=e.clientX;
+};
+
+let lastUpdate=0;
+
+function animate(time){
+requestAnimationFrame(animate);
+
+let dx=0,dz=0;
+if(keys.w)dz-=1;
+if(keys.s)dz+=1;
+if(keys.a)dx-=1;
+if(keys.d)dx+=1;
+
+let speed=keys.shift?0.22:0.12;
+let len=Math.hypot(dx,dz)||1;
+
+dx/=len;dz/=len;
+
+let mx=(dx*Math.cos(yaw)-dz*Math.sin(yaw))*speed;
+let mz=(dx*Math.sin(yaw)+dz*Math.cos(yaw))*speed;
+
+player.position.x+=mx;
+player.position.z+=mz;
+
+const target=new THREE.Vector3(
+player.position.x,1,player.position.z
+);
+
+camera.position.set(
+target.x+Math.sin(yaw)*8,
+target.y+4,
+target.z+Math.cos(yaw)*8
+);
+
+camera.lookAt(target);
+
+if(time-lastUpdate>100&&socket&&socket.readyState===1){
+socket.send(JSON.stringify({
+type:"move",
+x:player.position.x,
+z:player.position.z
+}));
+lastUpdate=time;
+}
+
+renderer.render(scene,camera);
+}
+
+requestAnimationFrame(animate);
+
+onresize=()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+};
+</script>
+</body>
+</html>
